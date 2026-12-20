@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable, Mapping
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, overload
 from typing_extensions import Self, assert_type
 
 ###################################################################
@@ -22,6 +22,8 @@ assert_type(dict(arg=1), dict[str, int])
 
 _KT = TypeVar("_KT")
 _VT = TypeVar("_VT")
+_T = TypeVar("_T")
+_VT_co = TypeVar("_VT_co", covariant=True)
 
 
 class KeysAndGetItem(Generic[_KT, _VT]):
@@ -75,31 +77,31 @@ assert_type(d_any["key"], Any)
 assert_type(d_any.get("key"), Any | None)
 assert_type(d_any.get("key", None), Any | None)
 assert_type(d_any.get("key", any_value), Any)
-assert_type(d_any.get("key", str_value), Any)
-assert_type(d_any.get("key", int_value), Any)
+assert_type(d_any.get("key", str_value), Any | str)
+assert_type(d_any.get("key", int_value), Any | int)
 
 assert_type(d_str["key"], str)
 assert_type(d_str.get("key"), str | None)
 assert_type(d_str.get("key", None), str | None)
 # Pyright infers str | None here.
-assert_type(d_str.get("key", any_value), str | Any)  # pyright: ignore[reportAssertTypeFailure]
+assert_type(d_str.get("key", any_value), Any | str)
 assert_type(d_str.get("key", str_value), str)
 assert_type(d_str.get("key", int_value), str | int)
 
 # Now with context!
 result: str
 result = d_any["key"]
-result = d_any.get("key")  # type: ignore[assignment]
-result = d_any.get("key", None)  # type: ignore[assignment]
+result = d_any.get("key")  # type: ignore
+result = d_any.get("key", None)  # type: ignore
 result = d_any.get("key", any_value)
 result = d_any.get("key", str_value)
-result = d_any.get("key", int_value)
+result = d_any.get("key", int_value)  # type: ignore
 
 result = d_str["key"]
-result = d_str.get("key")  # type: ignore[assignment]
-result = d_str.get("key", None)  # type: ignore[assignment]
+result = d_str.get("key")  # type: ignore
+result = d_str.get("key", None)  # type: ignore
 # Pyright has str | None here, see https://github.com/microsoft/pyright/discussions/9570
-result = d_str.get("key", any_value)  # pyright: ignore[reportAssignmentType]
+result = d_str.get("key", any_value)
 result = d_str.get("key", str_value)
 result = d_str.get("key", int_value)  # type: ignore[arg-type]
 
@@ -137,15 +139,15 @@ def test7() -> str:
 
 
 def test8() -> str:
-    return d_str.get("key")  # type: ignore[return-value]
+    return d_str.get("key")  # type: ignore
 
 
 def test9() -> str:
-    return d_str.get("key", None)  # type: ignore[return-value]
+    return d_str.get("key", None)  # type: ignore
 
 
 def test10() -> str:
-    return d_str.get("key", any_value)  # pyright: ignore[reportReturnType]
+    return d_str.get("key", any_value)
 
 
 def test11() -> str:
@@ -154,6 +156,37 @@ def test11() -> str:
 
 def test12() -> str:
     return d_str.get("key", int_value)  # type: ignore[arg-type]
+
+
+class DictSubclass(dict[_KT, _VT]):
+    # regression test. these overloads should be compatible
+
+    @overload
+    def get(self, key: object, /) -> _VT | None: ...
+    @overload
+    def get(self, key: object, default: _T, /) -> _VT | _T: ...
+    def get(self, key: Any, defaut: Any = None) -> Any:
+        raise NotImplementedError
+
+    @overload
+    def pop(self, key: object, /) -> _VT: ...
+    @overload
+    def pop(self, key: object, default: _T, /) -> _VT | _T: ...
+    def pop(self, key: Any, defaut: Any = None) -> Any:
+        raise NotImplementedError
+
+
+def check_contextual_get(d1: dict[str, list[int | str]], d2: dict[str, dict[str, int | str]]) -> None:
+    assert_type(d1.get("key", []), list[int | str])  # pyright: ignore[reportUnknownArgumentType]
+    assert_type(d2.get("key", {}), dict[str, int | str])  # pyright: ignore[reportUnknownArgumentType]
+    d1.get("key", []).append("x")
+    d2.get("key", {}).update(v="x")
+
+    # not supported
+    assert_type(d1.get("key", [0]), list[int | str])  # type: ignore
+    assert_type(d2.get("key", {"x": 0}), dict[str, int | str])  # type: ignore
+    d1.get("key", [0]).append("x")  # type: ignore
+    d2.get("key", {"x": 0}).update(x="x")  # type: ignore
 
 
 # Tests for `dict.__(r)or__`.
