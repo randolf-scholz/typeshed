@@ -108,30 +108,29 @@ result = d_str.get("key", int_value)  # type: ignore[arg-type]
 
 # Return values also make things weird
 
-# Pyright doesn't have a version of no-any-return,
-# and mypy doesn't have a type: ignore that pyright will ignore.
-# def test1() -> str:
-#     return d_any["key"]  # mypy: ignore[no-any-return]
+
+def test1() -> str:
+    return d_any["key"]  # mypy: ignore[no-any-return]
 
 
 def test2() -> str:
     return d_any.get("key")  # type: ignore[return-value]
 
 
-# def test3() -> str:
-#     return d_any.get("key", None)  # mypy: ignore[no-any-return]
-#
-#
-# def test4() -> str:
-#     return d_any.get("key", any_value)  # mypy: ignore[no-any-return]
-#
-#
-# def test5() -> str:
-#     return d_any.get("key", str_value)  # mypy: ignore[no-any-return]
-#
-#
-# def test6() -> str:
-#     return d_any.get("key", int_value)  # mypy: ignore[no-any-return]
+def test3() -> str:
+    return d_any.get("key", None)  # type: ignore
+
+
+def test4() -> str:
+    return d_any.get("key", any_value)  # mypy: ignore[no-any-return]
+
+
+def test5() -> str:
+    return d_any.get("key", str_value)
+
+
+def test6() -> str:
+    return d_any.get("key", int_value)  # type: ignore
 
 
 def test7() -> str:
@@ -177,12 +176,12 @@ class DictSubclass(dict[_KT, _VT]):
 
 
 def check_contextual_get(d1: dict[str, list[int | str]], d2: dict[str, dict[str, int | str]]) -> None:
-    assert_type(d1.get("key", []), list[int | str])  # pyright: ignore[reportUnknownArgumentType]
+    assert_type(d1.get("key", []), list[int | str])
     assert_type(d2.get("key", {}), dict[str, int | str])  # pyright: ignore[reportUnknownArgumentType]
     d1.get("key", []).append("x")
-    d2.get("key", {}).update(v="x")
+    d2.get("key", {}).update(v="x")  # pyright: ignore[reportUnknownArgumentType]
 
-    # not supported
+    # not supported - would require dependent types.
     assert_type(d1.get("key", [0]), list[int | str])  # type: ignore
     assert_type(d2.get("key", {"x": 0}), dict[str, int | str])  # type: ignore
     d1.get("key", [0]).append("x")  # type: ignore
